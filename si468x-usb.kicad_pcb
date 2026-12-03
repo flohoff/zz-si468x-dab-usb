@@ -9,7 +9,7 @@
 	(paper "A4")
 	(title_block
 		(title "zz-si468x-dab-usb")
-		(rev "1.1")
+		(rev "1.2")
 		(company "Florian Lohoff <f@zz.de>")
 		(comment 1 "https://github.com/flohoff/zz-si468x-dab-usb")
 	)
@@ -17628,7 +17628,7 @@
 			)
 		)
 	)
-	(gr_text "zz-si468x-dab-usb v1.1"
+	(gr_text "zz-si468x-dab-usb v1.2"
 		(at 138.5 127.4 0)
 		(layer "F.SilkS")
 		(uuid "536dcf40-d7bd-4584-a33a-069e22519a44")
