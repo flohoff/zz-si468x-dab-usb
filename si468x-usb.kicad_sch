@@ -6,7 +6,7 @@
 	(paper "A3")
 	(title_block
 		(title "zz-si468x-dab-usb")
-		(rev "1.0")
+		(rev "1.1")
 		(company "Florian Lohoff <f@zz.de>")
 		(comment 1 "https://github.com/flohoff/zz-si468x-dab-usb")
 	)
