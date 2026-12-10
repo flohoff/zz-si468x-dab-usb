@@ -8,6 +8,14 @@ Bundesmux. This Data channel contains the GPS correction data sent out
 by the "Bundesamt für Kartographie und Geodäsie" in Kooperation with
 "Arbeitsgemeinschaft der Vermessungsverwaltungen der Länder der Bundesrepublik Deutschland" (AdV).
 
+The Format of the correction data received is vendor specific RTCM Frames in
+the SSRZ Format specified in [https://www.geopp.de/pdf/gpp_ssrz_v1_1_2.pdf](https://www.geopp.de/pdf/gpp_ssrz_v1_1_2.pdf)
+
+The Frames will be transferred transparently. The Receiver will present itself
+as a Serial Device like a GPS Receiver and just sent out the RTCM frames.
+
+No driver is needed for Linux, Android or Windows as its a simple Serial Device.
+
 ## Design
 
 USB-C DAB data receiver: STM32L412CBU6, Si4684, SPI flash. KiCad 9, 4 layers, 55 x 32 mm.
