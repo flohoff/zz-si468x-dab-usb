@@ -3,16 +3,20 @@
 Florian Lohoff <f@zz.de> - https://github.com/flohoff/zz-si468x-dab-usb
 
 This is a prototype of a simple DAB(+) receiver Board without Audio. Its purpose is
-to decode the `PPP-RTK-AdV` data subchannel on the DAB+ Channel 5c in the 
-Bundesmux. This Data channel contains the GPS correction data sent out
-by the "Bundesamt für Kartographie und Geodäsie" in Kooperation with
-"Arbeitsgemeinschaft der Vermessungsverwaltungen der Länder der Bundesrepublik Deutschland" (AdV).
+to demostrate a fully open solution to GPS PPP-RTK using a RTK capable GPS Chipset
+and the `PPP-RTK-AdV` data subchannel in DAB. 
+
+The DAB+ subchannel on Channel 5c in the Bundesmux contains the GPS correction
+data sent out by the "Bundesamt für Kartographie und Geodäsie" in Kooperation
+with "Arbeitsgemeinschaft der Vermessungsverwaltungen der Länder der
+Bundesrepublik Deutschland" (AdV). See also [https://www.ssroverdab.eu](https://www.ssroverdab.eu/)
+and [https://bkg.bund.de/gepos](https://bkg.bund.de/gepos).
 
 The Format of the correction data received is vendor specific RTCM Frames in
 the SSRZ Format specified in [https://www.geopp.de/pdf/gpp_ssrz_v1_1_2.pdf](https://www.geopp.de/pdf/gpp_ssrz_v1_1_2.pdf)
 
 The Frames will be transferred transparently. The Receiver will present itself
-as a Serial Device like a GPS Receiver, reiceive the RTCM Frames from DAB and
+as a Serial Device like a GPS Receiver, receive the RTCM Frames from DAB and
 transparently send them to the USB Host via a Serial Port Profile connection.
 
 No driver is needed for Linux, Android or Windows as its a simple Serial Device.
