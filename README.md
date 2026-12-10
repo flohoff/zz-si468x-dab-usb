@@ -12,7 +12,8 @@ The Format of the correction data received is vendor specific RTCM Frames in
 the SSRZ Format specified in [https://www.geopp.de/pdf/gpp_ssrz_v1_1_2.pdf](https://www.geopp.de/pdf/gpp_ssrz_v1_1_2.pdf)
 
 The Frames will be transferred transparently. The Receiver will present itself
-as a Serial Device like a GPS Receiver and just sent out the RTCM frames.
+as a Serial Device like a GPS Receiver, reiceive the RTCM Frames from DAB and
+transparently send them to the USB Host via a Serial Port Profile connection.
 
 No driver is needed for Linux, Android or Windows as its a simple Serial Device.
 
