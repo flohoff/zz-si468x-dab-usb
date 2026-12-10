@@ -1,5 +1,14 @@
 # zz-si468x-dab-usb
+
 Florian Lohoff <f@zz.de> - https://github.com/flohoff/zz-si468x-dab-usb
+
+This is a prototype of a simple DAB(+) receiver Board without Audio. Its purpose is
+to decode the `PPP-RTK-AdV` data subchannel on the DAB+ Channel 5c in the 
+Bundesmux. This Data channel contains the GPS correction data sent out
+by the "Bundesamt für Kartographie und Geodäsie" in Kooperation with
+"Arbeitsgemeinschaft der Vermessungsverwaltungen der Länder der Bundesrepublik Deutschland" (AdV).
+
+## Design
 
 USB-C DAB data receiver: STM32L412CBU6, Si4684, SPI flash. KiCad 9, 4 layers, 55 x 32 mm.
 
@@ -17,7 +26,7 @@ USB-C DAB data receiver: STM32L412CBU6, Si4684, SPI flash. KiCad 9, 4 layers, 55
 - PA10: 10k pull-up (R12), keeps the bootloader USART1 RX quiet
 - Parts: see BOM.md
 
-## Production assumptions (simulation)
+### Production assumptions (simulation)
 Order to match; otherwise re-run `sim/`.
 
 | Item | Assumed | Note |
