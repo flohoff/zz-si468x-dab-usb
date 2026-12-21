@@ -27,6 +27,8 @@ enum {
   COUNTER_SHIFT = 4,
   COUNTER_MASK = 15,
   RETRY_MS = 2000,
+  STATUS_MS = 250,
+  ERR_PULSE_MS = 120,
 };
 
 static si_status_t si_st;
@@ -95,6 +97,8 @@ static void dab_scan(uint8_t index) {
 static rtcm_parser_t rtcm;
 
 static void rtcm_out(const uint8_t *f, uint32_t n) {
+  static int yellow;
+  led(LED_YELLOW, yellow ^= 1);
   uint32_t done = 0;
   while (done < n && cdc_dtr()) {
     done += cdc_write(f + done, n - done);
@@ -126,12 +130,29 @@ static si_status_t rtcm_setup(void) {
 
 /* Raw RTCM task: runs from boot, r toggles it (off = debug commands) */
 static struct {
-  int on, running;
-  uint32_t last, retry_at, gaps, counter;
+  int on, running, locked;
+  uint32_t last, retry_at, gaps, counter, status_at, err_until, fib_errors;
+  dab_status_t st;
 } rt = {.on = 1, .counter = COUNTER_MASK + 1};
+
+static void rtcm_error(void) { rt.err_until = HAL_GetTick() + ERR_PULSE_MS; }
+
+/* Lock and FIC error state, polled */
+static void rtcm_status(void) {
+  rt.status_at = HAL_GetTick();
+  dab_status_t st;
+  if (dab_status(&st) != SI_OK)
+    return;
+  rt.locked = st.acquired;
+  if (st.fic_error || st.fib_errors > rt.fib_errors)
+    rtcm_error();
+  rt.fib_errors = st.fib_errors;
+  rt.st = st;
+}
 
 static void rtcm_restart(void) {
   rt.running = 0;
+  rt.locked = 0;
   rt.retry_at = 0;
 }
 
@@ -139,11 +160,14 @@ static void rtcm_poll(void) {
   if (!rt.running) {
     if (HAL_GetTick() < rt.retry_at)
       return;
+    led(LED_RED, 1);
     if (rtcm_setup() != SI_OK) {
       rt.retry_at = HAL_GetTick() + RETRY_MS;
       return;
     }
     rt.running = 1;
+    rt.fib_errors = 0;
+    rtcm_status();
     rt.last = HAL_GetTick();
     rt.counter = COUNTER_MASK + 1;
     rtcm_reset(&rtcm);
@@ -166,6 +190,7 @@ static void rtcm_poll(void) {
       if (rt.counter <= COUNTER_MASK &&
           cnt != ((rt.counter + 1) & COUNTER_MASK)) {
         ++rt.gaps;
+        rtcm_error();
         rtcm_reset(&rtcm);
       }
       rt.counter = cnt;
@@ -178,6 +203,8 @@ static void rtcm_poll(void) {
   } else {
     HAL_Delay(DATA_POLL_MS);
   }
+  if (HAL_GetTick() - rt.status_at >= STATUS_MS)
+    rtcm_status();
   if (HAL_GetTick() - rt.last > SILENCE_MS)
     rtcm_restart();
 }
@@ -186,18 +213,26 @@ static void rtcm_stats(void) {
   cdc_printf("rtcm: %u frames, %u skipped, %u gaps\r\n",
              (unsigned)rtcm.frames, (unsigned)rtcm.skipped,
              (unsigned)rt.gaps);
+  cdc_printf("lock %d rssi %d snr %d cnr %u fic %u%% fibErr %u\r\n",
+             rt.locked, rt.st.rssi, rt.st.snr, rt.st.cnr, rt.st.fic_quality,
+             rt.st.fib_errors);
 }
 
-/* Green solid = ok, red = n pulses for status n */
+/* Boot failed: red pulses n times for status n.
+   Else green solid; red solid until locked on the ensemble, short pulse on
+   FIC errors / lost data; yellow toggles per RTCM frame. */
 static void show(si_status_t st) {
-  if (st == SI_OK) {
-    led(LED_GREEN, 1);
-    led(LED_RED, 0);
+  if (st != SI_OK) {
+    uint32_t slot = HAL_GetTick() / PULSE_MS % (2 * st + PAUSE_SLOTS);
+    led(LED_GREEN, 0);
+    led(LED_RED, slot < 2 * st && !(slot & 1));
     return;
   }
-  uint32_t slot = HAL_GetTick() / PULSE_MS % (2 * st + PAUSE_SLOTS);
-  led(LED_GREEN, 0);
-  led(LED_RED, slot < 2 * st && !(slot & 1));
+  led(LED_GREEN, 1);
+  if (rt.on)
+    led(LED_RED, !rt.locked || HAL_GetTick() < rt.err_until);
+  else
+    led(LED_RED, 0);
 }
 
 int main(void) {

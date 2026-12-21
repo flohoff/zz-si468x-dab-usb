@@ -30,6 +30,7 @@ enum {
   PATCH_SETTLE_MS = 4,
   CTS_TIMEOUT_MS = 100,
   BOOT_TIMEOUT_MS = 2000,
+  LOAD_BLINK_MS = 50,
   PART_INFO_PN_OFF = 8, /* PN little endian */
   SYS_STATE_IMAGE_OFF = 4,
 };
@@ -161,6 +162,7 @@ static si_status_t stream(uint32_t off, uint32_t len, int send,
   static uint8_t buf[HOST_LOAD_HDR + HOST_LOAD_PAYLOAD];
   uint32_t crc = 0xFFFFFFFF;
   while (len) {
+    led(LED_GREEN, HAL_GetTick() / LOAD_BLINK_MS & 1); /* progress */
     uint32_t n = len < HOST_LOAD_PAYLOAD ? len : HOST_LOAD_PAYLOAD;
     if (spiflash_read(off, buf + HOST_LOAD_HDR, n))
       return SI_ERR_FLASH;
