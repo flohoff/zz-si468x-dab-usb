@@ -33,7 +33,8 @@ add_library(cube STATIC
   common/bootinfo.c
   common/spiflash.c
   common/si468x.c
-  common/dab.c)
+  common/dab.c
+  common/rtcm.c)
 target_include_directories(cube PUBLIC
   common
   ${HAL}/Inc

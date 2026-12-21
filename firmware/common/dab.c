@@ -8,6 +8,16 @@ enum {
   CMD_DAB_GET_ENSEMBLE_INFO = 0xB4,
   CMD_DAB_SET_FREQ_LIST = 0xB8,
   CMD_GET_DIGITAL_SERVICE_LIST = 0x80,
+  CMD_START_DIGITAL_SERVICE = 0x81,
+  CMD_GET_DIGITAL_SERVICE_DATA = 0x84,
+  PROP_DIGITAL_SERVICE_INT_SOURCE = 0x8100,
+  DSRVPCKTINT_EN = 1,
+  SERTYPE_DATA = 1,
+  DATA_ACK = 1,
+  STATUS0_DSRVINT = 0x10,
+  DS_HDR = 24,
+  DS_BUFF_COUNT = 5,
+  DS_BYTE_COUNT = 18,
   PROP_DAB_TUNE_FE_VARM = 0x1710,
   PROP_DAB_TUNE_FE_VARB = 0x1711,
   PROP_DAB_TUNE_FE_CFG = 0x1712,
@@ -199,5 +209,44 @@ si_status_t dab_services(dab_service_list_t *list) {
       sv->comp[c].flags = q[3];
     }
   }
+  return SI_OK;
+}
+
+si_status_t dab_start_data(uint32_t sid, uint32_t comp) {
+  si_status_t s =
+      si468x_set_property(PROP_DIGITAL_SERVICE_INT_SOURCE, DSRVPCKTINT_EN);
+  if (s != SI_OK)
+    return s;
+  uint8_t tx[12] = {CMD_START_DIGITAL_SERVICE, SERTYPE_DATA, 0, 0};
+  for (int i = 0; i < 4; ++i) {
+    tx[4 + i] = sid >> (8 * i);
+    tx[8 + i] = comp >> (8 * i);
+  }
+  return si468x_command(tx, sizeof tx, 0, 0);
+}
+
+si_status_t dab_data_ready(int *ready) {
+  uint8_t st[4];
+  si468x_read_reply(st, sizeof st);
+  if (st[0] & 0x40)
+    return SI_ERR_CMD;
+  *ready = !!(st[0] & STATUS0_DSRVINT);
+  return SI_OK;
+}
+
+si_status_t dab_data_read(dab_data_t *d) {
+  static uint8_t buf[DS_HDR + DAB_DATA_MAX];
+  uint8_t tx[2] = {CMD_GET_DIGITAL_SERVICE_DATA, DATA_ACK};
+  si_status_t s = si468x_command(tx, sizeof tx, buf, DS_HDR);
+  if (s != SI_OK)
+    return s;
+  uint32_t n = buf[DS_BYTE_COUNT] | buf[DS_BYTE_COUNT + 1] << 8;
+  if (n > DAB_DATA_MAX)
+    n = DAB_DATA_MAX;
+  d->remaining = buf[DS_BUFF_COUNT];
+  d->len = n;
+  if (n) /* second read: header plus payload */
+    si468x_read_reply(buf, DS_HDR + n);
+  d->payload = buf + DS_HDR;
   return SI_OK;
 }

@@ -291,3 +291,5 @@ si_status_t si468x_wait_stc(uint32_t timeout_ms) {
     HAL_Delay(1);
   }
 }
+
+void si468x_read_reply(uint8_t *rx, uint32_t rx_len) { reply(rx, rx_len); }

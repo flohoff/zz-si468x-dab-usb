@@ -10,6 +10,8 @@ enum {
   DAB_MAX_COMPONENTS = 4,
   DAB_LABEL_BYTES = 16,
   DAB_CHANNEL_5C = 2,
+  DAB_DATA_MAX = 2048,
+  DAB_SID_PPPRTK = 0xE0D210BC, /* PPP-RTK-AdV, SAPOS */
 };
 
 typedef struct {
@@ -63,6 +65,20 @@ si_status_t dab_wait_acquired(uint32_t timeout_ms);
 
 si_status_t dab_ensemble(uint16_t *eid, char label[DAB_LABEL_BYTES + 1]);
 si_status_t dab_services(dab_service_list_t *list);
+
+typedef struct {
+  uint8_t remaining;
+  uint16_t len;
+  const uint8_t *payload; /* valid until the next call */
+} dab_data_t;
+
+/* Enables data packet interrupts and starts a data service */
+si_status_t dab_start_data(uint32_t service_id, uint32_t comp_id);
+
+/* DSRVINT: a data buffer is waiting */
+si_status_t dab_data_ready(int *ready);
+
+si_status_t dab_data_read(dab_data_t *d);
 
 /* Channel index by label like "5C", -1 if unknown */
 int dab_channel_by_name(const char *name);

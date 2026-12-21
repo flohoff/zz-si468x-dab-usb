@@ -49,7 +49,7 @@ Green solid = booted Si4684, red pulses = `si_status_t` code (`common/si468x.h`)
 ## Serial
 App is a composite device: CDC ACM + DFU runtime (IAD, class EF/02/01).
 
-    /dev/ttyACM0   banner on open; `v` status, `t` 256 KB test pattern, `d` tune 5C + list services, other bytes echoed
+    /dev/ttyACM0   banner on open; `v` status, `t` 256 KB test pattern, `d` tune 5C + list services, `r` raw RTCM frames (`q` stops; `tools/rtcm_capture.py` checks), other bytes echoed
 
 ## Runtime
 App exposes the DFU runtime interface (protocol 1, same VID:PID and serial).

@@ -33,7 +33,7 @@ Bare-metal, no RTOS. STM32CubeL4 (HAL/LL) + ST USB Device middleware (CDC, DFU).
    Stream via HOST_LOAD (0x04) in <=2044 B chunks (per decode README), then BOOT (0x07). Verify CRC32 while streaming; no RAM buffering of the image.
 2. Start USB CDC.
 3. Fixed config, no host commands: DAB channel 5C (178.352 MHz, Bundesmux), fixed ensemble + subchannel of PPP-RTK service.
-4. Read DAB data, output framed binary: sync, type, length, payload, CRC.
+4. Read DAB data, output RTCM 3 frames raw on the CDC port.
 
 ## External SPI flash layout (W25Q80DV, 1 MB, 4 KB sectors)
 Source images: `~/projects/sapos-dab/si4686-firmware-decode/vendor_images/`.
@@ -57,7 +57,7 @@ Source images: `~/projects/sapos-dab/si4686-firmware-decode/vendor_images/`.
 ## Steps
 1. Skeleton: CMake, linker scripts (bootloader/app), .clang-format (llvm).
 2. Clock/USB bring-up, CDC echo.
-   Done (tested on HW): skeleton, clock, bootloader DFU alt0 (flash, self-update) + alt4 (SPI flash), app with DFU runtime detach, shared USB glue (common/usb), pack_img.py + SPI image, Si468x load + boot from SPI flash (green LED = Si4684 up, red pulses = si_status_t). USB composite in the app: CDC ACM (/dev/ttyACM0, echo, `v` status, `t` 256 KB link test: 542 KiB/s, byte-identical) + DFU runtime. DAB tune on HW: 5C acquires (RSSI 46, FIC 100%), ensemble 10bc "DR Deutschland", 16 services, PPP-RTK e0d210bc data, comp c020 (DSCTy 5, packet mode); `d` runs the scan. Data stream and framing still open.
+   Done (tested on HW): skeleton, clock, bootloader DFU alt0 (flash, self-update) + alt4 (SPI flash), app with DFU runtime detach, shared USB glue (common/usb), pack_img.py + SPI image, Si468x load + boot from SPI flash (green LED = Si4684 up, red pulses = si_status_t). USB composite in the app: CDC ACM (/dev/ttyACM0, echo, `v` status, `t` 256 KB link test: 542 KiB/s, byte-identical) + DFU runtime. DAB tune on HW: 5C acquires (RSSI 46, FIC 100%), ensemble 10bc "DR Deutschland", 16 services, PPP-RTK e0d210bc data, comp c020 (DSCTy 5, packet mode); `d` runs the scan. `r` streams raw RTCM 3 frames (CRC-24Q checked) on the port, `q` ends; verified with tools/rtcm_capture.py. Own framing dropped.
 3. SPI flash driver, image layout, `tools/pack_img.py`.
 4. Bootloader with DFU alt0 (+ alt4 SPI later), test with dfu-util.
    Then app composite (CDC + DFU runtime), test detach with `dfu-util -e`.

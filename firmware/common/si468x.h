@@ -30,6 +30,9 @@ si_status_t si468x_command(const uint8_t *tx, uint32_t len, uint8_t *rx,
 
 si_status_t si468x_set_property(uint16_t prop, uint16_t value);
 
+/* Reads rx_len more reply bytes without a new command */
+void si468x_read_reply(uint8_t *rx, uint32_t rx_len);
+
 /* Waits for STCINT (tune etc. complete) */
 si_status_t si468x_wait_stc(uint32_t timeout_ms);
 

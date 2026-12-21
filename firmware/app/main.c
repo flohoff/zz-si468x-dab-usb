@@ -1,6 +1,8 @@
 #include "board.h"
+#include <string.h>
 #include "cdc.h"
 #include "dab.h"
+#include "rtcm.h"
 #include "dfu_runtime.h"
 #include "si468x.h"
 #include "usb_class.h"
@@ -17,6 +19,14 @@ enum {
   ACQ_TIMEOUT_MS = 10000,
   SERVICE_TRIES = 20,
   SERVICE_WAIT_MS = 500,
+  SERVICE_FIND_MS = 20000,
+  SILENCE_MS = 30000,
+  DATA_POLL_MS = 5,
+  GROUP_HDR = 2,
+  GROUP_CRC = 2,
+  COUNTER_SHIFT = 4,
+  COUNTER_MASK = 15,
+  RTCM_QUIT = 'q',
 };
 
 static si_status_t si_st;
@@ -82,6 +92,87 @@ static void dab_scan(uint8_t index) {
   cdc_printf("%d services\r\n", services.count);
 }
 
+static rtcm_parser_t rtcm;
+
+static void rtcm_out(const uint8_t *f, uint32_t n) {
+  uint32_t done = 0;
+  while (done < n && cdc_dtr()) {
+    done += cdc_write(f + done, n - done);
+    dfu_runtime_poll();
+  }
+}
+
+/* Tune, find the PPP-RTK service and start it; SI_OK when running */
+static si_status_t rtcm_setup(void) {
+  si_status_t s = dab_init();
+  if (s == SI_OK)
+    s = dab_tune(DAB_CHANNEL_5C);
+  if (s == SI_OK)
+    s = dab_wait_acquired(ACQ_TIMEOUT_MS);
+  if (s != SI_OK)
+    return s;
+  uint32_t t0 = HAL_GetTick();
+  for (;;) {
+    dfu_runtime_poll();
+    if (dab_services(&services) == SI_OK)
+      for (int i = 0; i < services.count; ++i)
+        if (services.svc[i].id == DAB_SID_PPPRTK && services.svc[i].num_comp)
+          return dab_start_data(DAB_SID_PPPRTK, services.svc[i].comp[0].id);
+    if (HAL_GetTick() - t0 > SERVICE_FIND_MS)
+      return SI_ERR_STATE;
+    HAL_Delay(SERVICE_WAIT_MS);
+  }
+}
+
+/* r: raw RTCM 3 frames on the port until DTR drops or q is received */
+static void rtcm_stream(void) {
+  memset(&rtcm, 0, sizeof rtcm);
+  if (rtcm_setup() != SI_OK)
+    return;
+  uint32_t last = HAL_GetTick(), gaps = 0;
+  uint32_t counter = COUNTER_MASK + 1;
+  while (cdc_dtr()) {
+    dfu_runtime_poll();
+    uint8_t c;
+    if (cdc_read(&c, 1) && c == RTCM_QUIT)
+      break;
+    int ready = 0;
+    if (dab_data_ready(&ready) != SI_OK)
+      break;
+    if (!ready) {
+      HAL_Delay(DATA_POLL_MS);
+    } else {
+      dab_data_t d;
+      do {
+        if (dab_data_read(&d) != SI_OK)
+          return;
+        if (d.len < GROUP_HDR + GROUP_CRC)
+          continue;
+        uint32_t cnt = d.payload[1] >> COUNTER_SHIFT;
+        if (counter <= COUNTER_MASK && cnt != ((counter + 1) & COUNTER_MASK)) {
+          ++gaps;
+          rtcm_reset(&rtcm);
+        }
+        counter = cnt;
+        uint32_t before = rtcm.frames;
+        rtcm_feed(&rtcm, d.payload + GROUP_HDR,
+                  d.len - GROUP_HDR - GROUP_CRC, rtcm_out);
+        if (rtcm.frames != before)
+          last = HAL_GetTick();
+      } while (d.remaining);
+    }
+    if (HAL_GetTick() - last > SILENCE_MS) {
+      if (rtcm_setup() != SI_OK)
+        return;
+      last = HAL_GetTick();
+      counter = COUNTER_MASK + 1;
+      rtcm_reset(&rtcm);
+    }
+  }
+  cdc_printf("\r\nrtcm: %u frames, %u skipped, %u gaps\r\n",
+             (unsigned)rtcm.frames, (unsigned)rtcm.skipped, (unsigned)gaps);
+}
+
 /* Green solid = ok, red = n pulses for status n */
 static void show(si_status_t st) {
   if (st == SI_OK) {
@@ -121,6 +212,8 @@ int main(void) {
         banner();
       else if (buf[i] == 't')
         stream_test();
+      else if (buf[i] == 'r')
+        rtcm_stream();
       else if (buf[i] == 'd')
         dab_scan(DAB_CHANNEL_5C);
       else
