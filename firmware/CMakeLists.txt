@@ -31,7 +31,8 @@ add_library(cube STATIC
   ${HAL}/Src/stm32l4xx_ll_usb.c
   common/clock.c
   common/bootinfo.c
-  common/spiflash.c)
+  common/spiflash.c
+  common/si468x.c)
 target_include_directories(cube PUBLIC
   common
   ${HAL}/Inc

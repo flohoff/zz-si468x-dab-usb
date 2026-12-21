@@ -42,6 +42,10 @@ Si468x patch + firmware go to SPI flash as one image (header, CRC32s):
 
 The vendor blobs are not in git.
 
+## Si468x
+App loads patch + firmware from SPI flash at start (CRC32 checked before the chip is touched).
+Green solid = booted Si4684, red pulses = `si_status_t` code (`common/si468x.h`).
+
 ## Runtime
 App exposes the DFU runtime interface (protocol 1, same VID:PID and serial).
 Any `dfu-util -D` or `-e` detaches: app sets RAM magic, resets, bootloader

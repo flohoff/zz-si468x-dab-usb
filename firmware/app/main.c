@@ -1,10 +1,24 @@
 #include "board.h"
 #include "dfu_runtime.h"
+#include "si468x.h"
 #include "usbd_desc.h"
 
 static USBD_HandleTypeDef usbd;
 
-/* Placeholder app: blink green. TODO: CDC next to DFU runtime */
+enum { PULSE_MS = 150, PAUSE_SLOTS = 4 };
+
+/* Green solid = ok, red = n pulses for status n */
+static void show(si_status_t st) {
+  if (st == SI_OK) {
+    led(LED_GREEN, 1);
+    led(LED_RED, 0);
+    return;
+  }
+  uint32_t slot = HAL_GetTick() / PULSE_MS % (2 * st + PAUSE_SLOTS);
+  led(LED_GREEN, 0);
+  led(LED_RED, slot < 2 * st && !(slot & 1));
+}
+
 int main(void) {
   HAL_Init();
   clock_init();
@@ -14,9 +28,9 @@ int main(void) {
   dfu_runtime_register(&usbd);
   USBD_Start(&usbd);
 
-  uint32_t t0 = HAL_GetTick();
+  si_status_t st = si468x_start();
   for (;;) {
     dfu_runtime_poll();
-    led(LED_GREEN, (HAL_GetTick() - t0) / 250 % 2);
+    show(st);
   }
 }

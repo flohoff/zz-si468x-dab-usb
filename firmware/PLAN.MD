@@ -57,7 +57,7 @@ Source images: `~/projects/sapos-dab/si4686-firmware-decode/vendor_images/`.
 ## Steps
 1. Skeleton: CMake, linker scripts (bootloader/app), .clang-format (llvm).
 2. Clock/USB bring-up, CDC echo.
-   Done: skeleton + clock + bootloader DFU alt0 + alt4 (SPI flash roundtrip tested), app with DFU runtime detach, shared USB glue in common/usb (tested on HW: flash via ROM + DFU, detach, app and bootloader self-update). CDC echo still open.
+   Done (tested on HW): skeleton, clock, bootloader DFU alt0 (flash, self-update) + alt4 (SPI flash), app with DFU runtime detach, shared USB glue (common/usb), pack_img.py + SPI image, Si468x load + boot from SPI flash (green LED = Si4684 up, red pulses = si_status_t). CDC and tune still open.
 3. SPI flash driver, image layout, `tools/pack_img.py`.
 4. Bootloader with DFU alt0 (+ alt4 SPI later), test with dfu-util.
    Then app composite (CDC + DFU runtime), test detach with `dfu-util -e`.

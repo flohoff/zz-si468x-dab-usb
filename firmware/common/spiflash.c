@@ -1,5 +1,6 @@
 #include "spiflash.h"
 #include "board.h"
+#include "spi.h"
 
 /* W25Q80DV on SPI2: PB12 CS, PB13 SCK, PB14 MISO, PB15 MOSI */
 enum {
@@ -24,14 +25,7 @@ static inline void cs(int on) {
   GPIOB->BSRR = on ? (uint32_t)PIN_CS << 16 : PIN_CS;
 }
 
-static uint8_t xfer(uint8_t out) {
-  while (!(SPI2->SR & SPI_SR_TXE))
-    ;
-  *(__IO uint8_t *)&SPI2->DR = out;
-  while (!(SPI2->SR & SPI_SR_RXNE))
-    ;
-  return *(__IO uint8_t *)&SPI2->DR;
-}
+static uint8_t xfer(uint8_t out) { return spi_xfer(SPI2, out); }
 
 static void send_addr(uint8_t cmd, uint32_t addr) {
   xfer(cmd);
@@ -83,10 +77,7 @@ uint32_t spiflash_init(void) {
   gpio.Alternate = GPIO_AF5_SPI2;
   HAL_GPIO_Init(GPIOB, &gpio);
 
-  /* master, mode 0, software NSS, fPCLK/2, 8 bit */
-  SPI2->CR1 = 0;
-  SPI2->CR2 = (7U << SPI_CR2_DS_Pos) | SPI_CR2_FRXTH;
-  SPI2->CR1 = SPI_CR1_MSTR | SPI_CR1_SSM | SPI_CR1_SSI | SPI_CR1_SPE;
+  spi_master_init(SPI2);
 
   cs(1);
   xfer(CMD_RELEASE_PD);
