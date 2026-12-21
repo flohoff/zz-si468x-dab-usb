@@ -21,6 +21,8 @@ transparently send them to the USB Host via a Serial Port Profile connection.
 
 No driver is needed for Linux, Android or Windows as its a simple Serial Device.
 
+![zz-si468x-dab-usb v1.2 board](board.jpg)
+
 ## License
 
 [CC0 1.0](LICENSE) for this repository's own hardware, firmware and docs.
