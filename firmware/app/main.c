@@ -2,6 +2,7 @@
 #include <string.h>
 #include "cdc.h"
 #include "dab.h"
+#include "nmea.h"
 #include "rtcm.h"
 #include "dfu_runtime.h"
 #include "si468x.h"
@@ -28,6 +29,8 @@ enum {
   COUNTER_MASK = 15,
   RETRY_MS = 2000,
   STATUS_MS = 250,
+  NMEA_MS = 5000,
+  NMEA_MAX = 128,
   ERR_PULSE_MS = 120,
 };
 
@@ -131,7 +134,7 @@ static si_status_t rtcm_setup(void) {
 /* Raw RTCM task: runs from boot, r toggles it (off = debug commands) */
 static struct {
   int on, running, locked;
-  uint32_t last, retry_at, gaps, counter, status_at, err_until, fib_errors;
+  uint32_t last, nmea_at, retry_at, gaps, counter, status_at, err_until, fib_errors;
   dab_status_t st;
 } rt = {.on = 1, .counter = COUNTER_MASK + 1};
 
@@ -148,6 +151,19 @@ static void rtcm_status(void) {
     rtcm_error();
   rt.fib_errors = st.fib_errors;
   rt.st = st;
+}
+
+/* $PZZD,DAB,lock,rssi,snr,cnr,fic%,fibErr,frames,skipped,gaps*CS */
+static void nmea_send(void) {
+  char body[NMEA_MAX], line[NMEA_MAX];
+  rt.nmea_at = HAL_GetTick();
+  cdc_format(body, sizeof body, "PZZD,DAB,%d,%d,%d,%u,%u,%u,%u,%u,%u",
+             rt.locked, rt.st.rssi, rt.st.snr, rt.st.cnr, rt.st.fic_quality,
+             rt.st.fib_errors, (unsigned)rtcm.frames, (unsigned)rtcm.skipped,
+             (unsigned)rt.gaps);
+  uint32_t n = nmea_wrap(line, sizeof line, body);
+  if (n && cdc_free() >= n) /* never split between RTCM frames */
+    cdc_write(line, n);
 }
 
 static void rtcm_restart(void) {
@@ -205,6 +221,8 @@ static void rtcm_poll(void) {
   }
   if (HAL_GetTick() - rt.status_at >= STATUS_MS)
     rtcm_status();
+  if (HAL_GetTick() - rt.nmea_at >= NMEA_MS)
+    nmea_send();
   if (HAL_GetTick() - rt.last > SILENCE_MS)
     rtcm_restart();
 }

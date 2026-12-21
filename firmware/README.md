@@ -51,6 +51,14 @@ App is a composite device: CDC ACM + DFU runtime (IAD, class EF/02/01).
 
     /dev/saposdab0 (-> ttyACM0)   raw RTCM from boot; debug mode (after `r`): banner on open, `v` status, `t` 256 KB test pattern, `d` tune 5C + list services, `r` toggles raw RTCM output (default on from boot; off = these debug commands; `tools/rtcm_capture.py` checks), other bytes echoed
 
+Every 5 s a status line is mixed into the RTCM stream (raw mode):
+
+    $PZZD,DAB,lock,rssi,snr,cnr,fic,fibErr,frames,skipped,gaps*CS
+
+    lock 0/1 ensemble acquired, rssi dBuV, snr/cnr dB, fic FIC quality %,
+    fibErr FIB CRC errors (FEC), frames valid RTCM, skipped bytes dropped
+    (CRC/garbage), gaps lost data groups (all counted since stream start)
+
 ## Runtime
 App exposes the DFU runtime interface (protocol 1, same VID:PID and serial).
 Any `dfu-util -D` or `-e` detaches: app sets RAM magic, resets, bootloader

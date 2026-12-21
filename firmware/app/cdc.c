@@ -155,10 +155,8 @@ static char *put_num(char *p, uint32_t v, unsigned base, int width, int zero) {
 }
 
 /* Minimal: %d %u %x %c %s %%, optional 0 flag and width. No heap, no libc */
-int cdc_printf(const char *fmt, ...) {
-  char buf[PRINTF_MAX], *p = buf, *end = buf + sizeof buf - 12;
-  va_list ap;
-  va_start(ap, fmt);
+static int vformat(char *buf, uint32_t size, const char *fmt, va_list ap) {
+  char *p = buf, *end = buf + size - 12;
   for (; *fmt && p < end; ++fmt) {
     if (*fmt != '%') {
       *p++ = *fmt;
@@ -198,7 +196,26 @@ int cdc_printf(const char *fmt, ...) {
       *p++ = *fmt;
     }
   }
-  va_end(ap);
-  cdc_write(buf, p - buf);
+  *p = 0;
   return p - buf;
 }
+
+int cdc_format(char *buf, uint32_t size, const char *fmt, ...) {
+  va_list ap;
+  va_start(ap, fmt);
+  int n = vformat(buf, size, fmt, ap);
+  va_end(ap);
+  return n;
+}
+
+int cdc_printf(const char *fmt, ...) {
+  char buf[PRINTF_MAX];
+  va_list ap;
+  va_start(ap, fmt);
+  int n = vformat(buf, sizeof buf, fmt, ap);
+  va_end(ap);
+  cdc_write(buf, n);
+  return n;
+}
+
+uint32_t cdc_free(void) { return TX_RING - (tx_head - tx_tail); }

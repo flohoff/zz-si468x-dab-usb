@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Capture the board's raw RTCM output and verify the frames."""
-import argparse, collections, os, select, termios, time
+import argparse, collections, os, re, select, termios, time
+
+NMEA = re.compile(rb"\$([ -~]*?)\*([0-9A-F]{2})\r\n")
 
 
 def crc24q(d):
@@ -33,22 +35,36 @@ def capture(dev, secs):
     return bytes(data)
 
 
+def nmea_ok(m):
+    cs = 0
+    for c in m.group(1):
+        cs ^= c
+    return cs == int(m.group(2), 16)
+
+
 def parse(d):
-    tail = -1
-    body = d
-    i, ok, junk, types = 0, 0, 0, collections.Counter()
-    while i < len(body):
-        if body[i] == 0xD3 and i + 3 <= len(body):
-            n = ((body[i + 1] & 3) << 8 | body[i + 2]) + 6
-            f = body[i:i + n]
+    i, ok, junk, types, nmea, bad, last = 0, 0, 0, collections.Counter(), 0, 0, b""
+    while i < len(d):
+        if d[i] == 0xD3 and i + 3 <= len(d):
+            n = ((d[i + 1] & 3) << 8 | d[i + 2]) + 6
+            f = d[i:i + n]
             if len(f) == n and crc24q(f) == 0:
                 ok += 1
                 types[f[3] << 4 | f[4] >> 4] += 1
                 i += n
                 continue
+        m = NMEA.match(d, i) if d[i] == 0x24 else None
+        if m:
+            if nmea_ok(m):
+                nmea += 1
+                last = m.group(0).strip()
+            else:
+                bad += 1
+            i = m.end()
+            continue
         junk += 1
         i += 1
-    return ok, junk, types, d[tail:].decode("latin1").strip() if tail >= 0 else ""
+    return ok, junk, types, nmea, bad, last
 
 
 if __name__ == "__main__":
@@ -61,7 +77,7 @@ if __name__ == "__main__":
     data = open(a.check, "rb").read() if a.check else capture(a.dev, a.secs)
     if a.out and not a.check:
         open(a.out, "wb").write(data)
-    ok, junk, types, summary = parse(data)
-    print(f"frames {ok}, non-frame bytes {junk}, types {dict(types)}")
-    print(summary)
-    raise SystemExit(0 if ok and not junk else 1)
+    ok, junk, types, nmea, bad, last = parse(data)
+    print(f"frames {ok}, stray bytes {junk}, types {dict(types)}")
+    print(f"nmea {nmea} ok, {bad} bad checksum; last: {last.decode()}")
+    raise SystemExit(0 if ok and not junk and not bad else 1)
