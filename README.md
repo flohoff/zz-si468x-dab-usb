@@ -21,6 +21,12 @@ transparently send them to the USB Host via a Serial Port Profile connection.
 
 No driver is needed for Linux, Android or Windows as its a simple Serial Device.
 
+## License
+
+[CC0 1.0](LICENSE) for this repository's own hardware, firmware and docs.
+Not covered: `firmware/third_party/` (STM32CubeL4, own licenses), the Si468x
+firmware blobs and the vendor PDFs (not part of the repository).
+
 ## Design
 
 USB-C DAB data receiver: STM32L412CBU6, Si4684, SPI flash. KiCad 9, 4 layers, 55 x 32 mm.
