@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture RTCM frames from the board (`r` command) and verify them."""
+"""Capture the board's raw RTCM output and verify the frames."""
 import argparse, collections, os, select, termios, time
 
 
@@ -28,19 +28,14 @@ def capture(dev, secs):
             if select.select([fd], [], [], 0.2)[0]:
                 data.extend(os.read(fd, 4096))
 
-    drain(0.5)
-    os.write(fd, b"r")
-    data.clear()
     drain(secs)
-    os.write(fd, b"q")
-    drain(2)
     os.close(fd)
     return bytes(data)
 
 
 def parse(d):
-    tail = d.rfind(b"\r\nrtcm:")
-    body = d[:tail] if tail >= 0 else d
+    tail = -1
+    body = d
     i, ok, junk, types = 0, 0, 0, collections.Counter()
     while i < len(body):
         if body[i] == 0xD3 and i + 3 <= len(body):

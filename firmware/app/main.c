@@ -26,7 +26,7 @@ enum {
   GROUP_CRC = 2,
   COUNTER_SHIFT = 4,
   COUNTER_MASK = 15,
-  RTCM_QUIT = 'q',
+  RETRY_MS = 2000,
 };
 
 static si_status_t si_st;
@@ -124,53 +124,68 @@ static si_status_t rtcm_setup(void) {
   }
 }
 
-/* r: raw RTCM 3 frames on the port until DTR drops or q is received */
-static void rtcm_stream(void) {
-  memset(&rtcm, 0, sizeof rtcm);
-  if (rtcm_setup() != SI_OK)
-    return;
-  uint32_t last = HAL_GetTick(), gaps = 0;
-  uint32_t counter = COUNTER_MASK + 1;
-  while (cdc_dtr()) {
-    dfu_runtime_poll();
-    uint8_t c;
-    if (cdc_read(&c, 1) && c == RTCM_QUIT)
-      break;
-    int ready = 0;
-    if (dab_data_ready(&ready) != SI_OK)
-      break;
-    if (!ready) {
-      HAL_Delay(DATA_POLL_MS);
-    } else {
-      dab_data_t d;
-      do {
-        if (dab_data_read(&d) != SI_OK)
-          return;
-        if (d.len < GROUP_HDR + GROUP_CRC)
-          continue;
-        uint32_t cnt = d.payload[1] >> COUNTER_SHIFT;
-        if (counter <= COUNTER_MASK && cnt != ((counter + 1) & COUNTER_MASK)) {
-          ++gaps;
-          rtcm_reset(&rtcm);
-        }
-        counter = cnt;
-        uint32_t before = rtcm.frames;
-        rtcm_feed(&rtcm, d.payload + GROUP_HDR,
-                  d.len - GROUP_HDR - GROUP_CRC, rtcm_out);
-        if (rtcm.frames != before)
-          last = HAL_GetTick();
-      } while (d.remaining);
+/* Raw RTCM task: runs from boot, r toggles it (off = debug commands) */
+static struct {
+  int on, running;
+  uint32_t last, retry_at, gaps, counter;
+} rt = {.on = 1, .counter = COUNTER_MASK + 1};
+
+static void rtcm_restart(void) {
+  rt.running = 0;
+  rt.retry_at = 0;
+}
+
+static void rtcm_poll(void) {
+  if (!rt.running) {
+    if (HAL_GetTick() < rt.retry_at)
+      return;
+    if (rtcm_setup() != SI_OK) {
+      rt.retry_at = HAL_GetTick() + RETRY_MS;
+      return;
     }
-    if (HAL_GetTick() - last > SILENCE_MS) {
-      if (rtcm_setup() != SI_OK)
-        return;
-      last = HAL_GetTick();
-      counter = COUNTER_MASK + 1;
-      rtcm_reset(&rtcm);
-    }
+    rt.running = 1;
+    rt.last = HAL_GetTick();
+    rt.counter = COUNTER_MASK + 1;
+    rtcm_reset(&rtcm);
   }
-  cdc_printf("\r\nrtcm: %u frames, %u skipped, %u gaps\r\n",
-             (unsigned)rtcm.frames, (unsigned)rtcm.skipped, (unsigned)gaps);
+  int ready = 0;
+  if (dab_data_ready(&ready) != SI_OK) {
+    rtcm_restart();
+    return;
+  }
+  if (ready) {
+    dab_data_t d;
+    do {
+      if (dab_data_read(&d) != SI_OK) {
+        rtcm_restart();
+        return;
+      }
+      if (d.len < GROUP_HDR + GROUP_CRC)
+        continue;
+      uint32_t cnt = d.payload[1] >> COUNTER_SHIFT;
+      if (rt.counter <= COUNTER_MASK &&
+          cnt != ((rt.counter + 1) & COUNTER_MASK)) {
+        ++rt.gaps;
+        rtcm_reset(&rtcm);
+      }
+      rt.counter = cnt;
+      uint32_t before = rtcm.frames;
+      rtcm_feed(&rtcm, d.payload + GROUP_HDR, d.len - GROUP_HDR - GROUP_CRC,
+                rtcm_out);
+      if (rtcm.frames != before)
+        rt.last = HAL_GetTick();
+    } while (d.remaining);
+  } else {
+    HAL_Delay(DATA_POLL_MS);
+  }
+  if (HAL_GetTick() - rt.last > SILENCE_MS)
+    rtcm_restart();
+}
+
+static void rtcm_stats(void) {
+  cdc_printf("rtcm: %u frames, %u skipped, %u gaps\r\n",
+             (unsigned)rtcm.frames, (unsigned)rtcm.skipped,
+             (unsigned)rt.gaps);
 }
 
 /* Green solid = ok, red = n pulses for status n */
@@ -200,24 +215,40 @@ int main(void) {
     dfu_runtime_poll();
     show(si_st);
 
-    int dtr = cdc_dtr();
-    if (dtr && !was_dtr)
-      banner();
-    was_dtr = dtr;
-
     uint8_t buf[RX_BYTES];
     uint32_t n = cdc_read(buf, sizeof buf);
     for (uint32_t i = 0; i < n; ++i) {
-      if (buf[i] == 'v')
-        banner();
-      else if (buf[i] == 't')
-        stream_test();
-      else if (buf[i] == 'r')
-        rtcm_stream();
-      else if (buf[i] == 'd')
-        dab_scan(DAB_CHANNEL_5C);
-      else
-        cdc_write(&buf[i], 1); // echo
+      uint8_t c = buf[i];
+      if (c == 'r') {
+        rt.on = !rt.on;
+        if (rt.on)
+          rtcm_restart();
+        else {
+          rtcm_stats();
+          cdc_printf("debug: v t d, r = raw RTCM\r\n");
+        }
+      } else if (!rt.on) {
+        if (c == 'v')
+          banner();
+        else if (c == 't')
+          stream_test();
+        else if (c == 'd') {
+          dab_scan(DAB_CHANNEL_5C);
+          rtcm_restart();
+        } else
+          cdc_write(&c, 1); // echo
+      }
     }
+
+    if (si_st == SI_OK && rt.on)
+      rtcm_poll();
+    else if (!rt.on) {
+      int dtr = cdc_dtr();
+      if (dtr && !was_dtr)
+        banner();
+      was_dtr = dtr;
+    }
+    if (rt.on)
+      was_dtr = cdc_dtr();
   }
 }
