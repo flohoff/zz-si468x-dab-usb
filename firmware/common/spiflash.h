@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #ifndef SPIFLASH_H
 #define SPIFLASH_H
 

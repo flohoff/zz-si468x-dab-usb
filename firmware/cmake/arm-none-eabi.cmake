@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CC0-1.0
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 set(CMAKE_C_COMPILER arm-none-eabi-gcc)

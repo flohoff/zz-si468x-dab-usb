@@ -29,6 +29,13 @@ No driver is needed for Linux, Android or Windows as its a simple Serial Device.
 Not covered: `firmware/third_party/` (STM32CubeL4, own licenses), the Si468x
 firmware blobs and the vendor PDFs (not part of the repository).
 
+Exceptions, (c) STMicroelectronics under their own terms, not CC0:
+
+- `firmware/common/stm32l4xx_hal_conf.h`
+- `firmware/common/usb/usbd_conf.c`
+- `firmware/common/usb/usbd_desc.c`
+- `firmware/common/usb/usbd_desc.h`
+
 ## Design
 
 USB-C DAB data receiver: STM32L412CBU6, Si4684, SPI flash. KiCad 9, 4 layers, 55 x 32 mm.

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #include "board.h"
 
 /* SYSCLK = HSI16, USB = HSI48 trimmed by CRS from USB SOF */

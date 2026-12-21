@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #ifndef USBD_CONF_H
 #define USBD_CONF_H
 

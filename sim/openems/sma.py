@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CC0-1.0
 from line import *
 # SMA centre pad stack: shunt C from Zin of open line with and without pad
 ZB=0; Z2=.2104; Z1=Z2+1.065; ZF=Z1+.2104

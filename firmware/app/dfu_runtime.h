@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #ifndef DFU_RUNTIME_H
 #define DFU_RUNTIME_H
 

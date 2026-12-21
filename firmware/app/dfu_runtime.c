@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #include "dfu_runtime.h"
 #include "board.h"
 

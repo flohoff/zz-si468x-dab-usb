@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #include "dab.h"
 #include "board.h"
 #include <string.h>

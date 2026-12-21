@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #ifndef BOOT_COMMIT_H
 #define BOOT_COMMIT_H
 

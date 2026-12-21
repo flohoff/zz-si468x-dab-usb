@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #ifndef RTCM_H
 #define RTCM_H
 

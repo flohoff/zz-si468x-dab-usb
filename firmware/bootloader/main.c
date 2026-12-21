@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #include "board.h"
 #include "dfu_media.h"
 #include "usbd_desc.h"

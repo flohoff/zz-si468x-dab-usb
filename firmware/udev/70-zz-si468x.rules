@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CC0-1.0
 # DAB USB bootloader / app (DFU + later CDC), logged-in user access
 SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", TAG+="uaccess"
 

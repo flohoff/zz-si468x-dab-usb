@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #include <stdint.h>
 
 const char usb_product_str[] = "DAB USB Bootloader";

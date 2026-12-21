@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: CC0-1.0
 """Capture the board's raw RTCM output and verify the frames."""
 import argparse, collections, os, re, select, termios, time
 

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #include "si468x.h"
 #include "board.h"
 #include "si468x_image.h"

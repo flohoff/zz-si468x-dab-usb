@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: CC0-1.0
 """Pack Si468x patch + firmware into the SPI flash image (see si468x_image.h)."""
 import argparse
 import struct

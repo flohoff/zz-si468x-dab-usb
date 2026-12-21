@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #include "nmea.h"
 
 enum { NMEA_TAIL = 6 }; /* *CS\r\n and the terminator */

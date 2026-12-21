@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CC0-1.0
 import numpy as np, subprocess, os, sys, math, shutil
 H=0.2104; T=0.035; ER=4.4
 def lines(pts,mx,ratio=1.35):

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: CC0-1.0 */
 #include "board.h"
 
 extern PCD_HandleTypeDef hpcd;

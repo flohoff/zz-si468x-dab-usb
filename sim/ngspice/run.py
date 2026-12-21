@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: CC0-1.0
 # Antenna network AC sweep; chip input and Q are assumptions
 import math, os, subprocess
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
