@@ -48,16 +48,58 @@ Green solid = booted Si4684, red pulses = `si_status_t` code (`common/si468x.h`)
 
 ## Serial
 App is a composite device: CDC ACM + DFU runtime (IAD, class EF/02/01).
+Port: `/dev/saposdab0` (-> ttyACM0, udev rule).
 
-    /dev/saposdab0 (-> ttyACM0)   raw RTCM from boot; debug mode (after `r`): banner on open, `v` status, `t` 256 KB test pattern, `d` tune 5C + list services, `r` toggles raw RTCM output (default on from boot; off = these debug commands; `tools/rtcm_capture.py` checks), other bytes echoed
+Raw mode (default from boot, no interaction): tunes 5C, starts the
+PPP-RTK-AdV service, outputs RTCM 3 frames (CRC-24Q checked) with an NMEA
+status line mixed in. Check with `tools/rtcm_capture.py`.
 
-Every 5 s a status line is mixed into the RTCM stream (raw mode):
+Debug mode: `r` toggles it, prints the counters on entry.
+
+    v   banner/status       t   256 KB test pattern
+    d   tune 5C, list ensemble services
+    r   back to raw mode (retunes)    other bytes are echoed
+
+### NMEA status
+
+Every 5 s, between RTCM frames, only while a program has the port open:
 
     $PZZD,DAB,lock,rssi,snr,cnr,fic,fibErr,frames,skipped,gaps*CS
 
-    lock 0/1 ensemble acquired, rssi dBuV, snr/cnr dB, fic FIC quality %,
-    fibErr FIB CRC errors (FEC), frames valid RTCM, skipped bytes dropped
-    (CRC/garbage), gaps lost data groups (all counted since stream start)
+    $PZZD,DAB,1,43,5,10,100,1,58,32,1*6C
+
+| Field     | Unit | Meaning                                              |
+|-----------|------|------------------------------------------------------|
+| `lock`    | 0/1  | ensemble acquired                                    |
+| `rssi`    | dBuV | signal level                                         |
+| `snr`     | dB   | signal-to-noise ratio                                |
+| `cnr`     | dB   | carrier-to-noise ratio                               |
+| `fic`     | %    | FIC quality                                          |
+| `fibErr`  | -    | FIB CRC errors (chip counter, FIC FEC state)         |
+| `frames`  | -    | valid RTCM frames                                    |
+| `skipped` | B    | bytes dropped (bad CRC, garbage, partial frames)     |
+| `gaps`    | -    | lost data groups (counter jump)                      |
+
+`frames`, `skipped`, `gaps` count since the stream (re)started. `fibErr` is
+the chip's counter. Checksum: XOR of the characters between `$` and `*`.
+
+## LEDs
+
+App:
+
+| LED    | State             | Meaning                                       |
+|--------|-------------------|-----------------------------------------------|
+| green  | fast blink        | loading Si468x firmware (CRC check + upload)  |
+| green  | solid             | Si4684 booted                                 |
+| red    | n pulses, pause   | boot failed, n = `si_status_t` (green off)    |
+| red    | solid             | not locked on the ensemble (tuning, retry)    |
+| red    | short pulse       | FIC error or lost data while locked           |
+| yellow | toggles           | one valid RTCM frame                          |
+
+Boot failure codes: 1 flash, 2 image, 3 CRC, 4 CTS timeout, 5 command,
+6 part number, 7 chip state.
+
+Bootloader: yellow on, red = no valid app. In debug mode red is off.
 
 ## Runtime
 App exposes the DFU runtime interface (protocol 1, same VID:PID and serial).
