@@ -23,14 +23,24 @@ the same command never hits a different range on the ROM device:
 |---|---|
 | 0 | internal flash 0x08000000 (bootloader + app) |
 | 1-3 | not present |
-| 4 | SPI flash (stub, writes fail) |
+| 4 | SPI flash W25Q80DV (1 MB, 4 KB sectors) |
 
     dfu-util -l
     dfu-util -a 0 -s 0x08006000 -D app.bin
     dfu-util -a 0 -s 0x08000000 -D bootloader.bin   # staged in RAM, flashed at leave
+    dfu-util -a 4 -s 0 -D si468x.img                # SPI flash (sectors erased on the fly)
 
 Host DFU traffic in the window keeps the bootloader in DFU, else app starts.
 Invalid app: stays in DFU (red LED).
+
+## SPI image
+Si468x patch + firmware go to SPI flash as one image (header, CRC32s):
+
+    tools/pack_img.py --patch rom_patch_016.bin --fw dab_radio_6.0.6.bin -o si468x.img
+    dfu-util -a 4 -s 0 -D si468x.img     # ~30 s
+    dfu-util -a 4 -s 0:562476 -U rb.img; tools/pack_img.py --check rb.img
+
+The vendor blobs are not in git.
 
 ## Runtime
 App exposes the DFU runtime interface (protocol 1, same VID:PID and serial).

@@ -15,7 +15,7 @@ Bare-metal, no RTOS. STM32CubeL4 (HAL/LL) + ST USB Device middleware (CDC, DFU).
 1. Bootloader (24 KB @ 0x08000000, ~17 KB used), USB DFU (VID:PID 1209:0001 test IDs), alts numbered like ST ROM DFU (0 flash, 1 option bytes, 2 OTP, 3 feature) so a command never hits another range there:
    - alt0 internal flash 0x08000000 (128 KB), same `-s addr` usage as ROM. Bootloader range (24 KB) staged in RAM, flashed at manifest by a RAM function (erase+program+verify, 3 tries), then reset; rest = app @ 0x08006000
    - alt1-3 not advertised (gap; SET_INTERFACE rejected, custom config descriptor)
-   - alt4 external SPI flash (Si468x images), stub for now
+   - alt4 external SPI flash (Si468x images): erase 4 KB sectors, 256 B page program + verify, read (common/spiflash.c, SPI2 register level)
    - Every boot: 3 s DFU window (yellow LED); host DFU traffic keeps it in DFU, else app. RAM magic RUN skips window, DFU stays (set by app detach).
    - Invalid app (SP/reset vector check): stay in DFU, red LED. Window makes interrupted updates recoverable by power cycle.
    - DFU only, no CDC (EP0 only).
@@ -57,7 +57,7 @@ Source images: `~/projects/sapos-dab/si4686-firmware-decode/vendor_images/`.
 ## Steps
 1. Skeleton: CMake, linker scripts (bootloader/app), .clang-format (llvm).
 2. Clock/USB bring-up, CDC echo.
-   Done: skeleton + clock + bootloader DFU alt0 + alt4 stub, app with DFU runtime detach, shared USB glue in common/usb (tested on HW: flash via ROM + DFU, detach, app and bootloader self-update). CDC echo still open.
+   Done: skeleton + clock + bootloader DFU alt0 + alt4 (SPI flash roundtrip tested), app with DFU runtime detach, shared USB glue in common/usb (tested on HW: flash via ROM + DFU, detach, app and bootloader self-update). CDC echo still open.
 3. SPI flash driver, image layout, `tools/pack_img.py`.
 4. Bootloader with DFU alt0 (+ alt4 SPI later), test with dfu-util.
    Then app composite (CDC + DFU runtime), test detach with `dfu-util -e`.

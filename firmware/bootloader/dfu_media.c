@@ -1,6 +1,7 @@
 #include "dfu_media.h"
 #include "board.h"
 #include "boot_commit.h"
+#include "spiflash.h"
 #include "usbd_dfu.h"
 
 enum {
@@ -10,6 +11,8 @@ enum {
   ALT_COUNT = 5,
   ERASE_POLL_MS = 50,
   PROGRAM_POLL_MS = 30,
+  SPI_ERASE_POLL_MS = 50,
+  SPI_PROGRAM_POLL_MS = 5,
 };
 
 _Static_assert((FLASH_END_ADDR - BOOT_BASE) / FLASH_PAGE_BYTES == 64,
@@ -29,6 +32,12 @@ static unsigned cur_alt(void) {
   USBD_DFU_HandleTypeDef *h =
       (USBD_DFU_HandleTypeDef *)dfu_dev->pClassDataCmsit[dfu_dev->classId];
   return h ? h->alt_setting : ALT_FLASH;
+}
+
+static int spi_ready(void) {
+  if (!spiflash_size())
+    spiflash_init();
+  return spiflash_size() != 0;
 }
 
 static int in_app(uint32_t a, uint32_t len) {
@@ -51,8 +60,8 @@ static uint16_t media_deinit(void) {
 }
 
 static uint16_t media_erase(uint32_t addr) {
-  if (cur_alt() != ALT_FLASH)
-    return USBD_FAIL; // SPI: TODO
+  if (cur_alt() == ALT_SPI)
+    return spi_ready() && !spiflash_erase_sector(addr) ? USBD_OK : USBD_FAIL;
   if (in_boot(addr, 1)) {
     /* bootloader is staged in RAM, committed at leave */
     if (addr == BOOT_BASE) {
@@ -76,9 +85,10 @@ static uint16_t media_erase(uint32_t addr) {
 }
 
 static uint16_t media_write(uint8_t *src, uint8_t *dest, uint32_t len) {
-  if (cur_alt() != ALT_FLASH)
-    return USBD_FAIL; // SPI: TODO
   uint32_t addr = (uint32_t)dest;
+
+  if (cur_alt() == ALT_SPI)
+    return spi_ready() && !spiflash_write(addr, src, len) ? USBD_OK : USBD_FAIL;
 
   if (in_boot(addr, len)) {
     memcpy(&boot_stage[addr - BOOT_BASE], src, len);
@@ -103,8 +113,9 @@ static uint16_t media_write(uint8_t *src, uint8_t *dest, uint32_t len) {
 }
 
 static uint8_t *media_read(uint8_t *src, uint8_t *dest, uint32_t len) {
-  if (cur_alt() != ALT_FLASH) {
-    memset(dest, 0xFF, len); // SPI: TODO
+  if (cur_alt() == ALT_SPI) {
+    if (!spi_ready() || spiflash_read((uint32_t)src, dest, len))
+      memset(dest, 0xFF, len);
     return dest;
   }
   if (in_boot((uint32_t)src, len) || in_app((uint32_t)src, len))
@@ -115,7 +126,10 @@ static uint8_t *media_read(uint8_t *src, uint8_t *dest, uint32_t len) {
 }
 
 static uint16_t media_status(uint32_t addr, uint8_t cmd, uint8_t *buf) {
-  uint32_t ms = cmd == DFU_MEDIA_PROGRAM ? PROGRAM_POLL_MS : ERASE_POLL_MS;
+  int prog = cmd == DFU_MEDIA_PROGRAM;
+  uint32_t ms = cur_alt() == ALT_SPI
+                    ? (prog ? SPI_PROGRAM_POLL_MS : SPI_ERASE_POLL_MS)
+                    : (prog ? PROGRAM_POLL_MS : ERASE_POLL_MS);
   buf[1] = ms & 0xFF;
   buf[2] = ms >> 8;
   buf[3] = 0;
