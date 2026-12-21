@@ -1,2 +1,5 @@
 # DAB USB bootloader / app (DFU + later CDC), logged-in user access
 SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", TAG+="uaccess"
+
+# Serial port: /dev/saposdabN next to /dev/ttyACMN (a tty node itself can't be renamed)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", SYMLINK+="saposdab%n"
