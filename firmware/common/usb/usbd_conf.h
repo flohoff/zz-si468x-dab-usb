@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define USBD_MAX_NUM_INTERFACES 1
+#define USBD_MAX_NUM_INTERFACES 3
 #define USBD_MAX_NUM_CONFIGURATION 1
 #define USBD_MAX_STR_DESC_SIZ 0x100
 #define USBD_SUPPORT_USER_STRING_DESC 1

@@ -223,6 +223,10 @@ USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef *pdev)
 
   HAL_PCDEx_PMAConfig(&hpcd , 0x00 , PCD_SNG_BUF, 0x18);
   HAL_PCDEx_PMAConfig(&hpcd , 0x80 , PCD_SNG_BUF, 0x58);
+  /* app CDC: EP1 IN/OUT bulk, EP2 IN interrupt */
+  HAL_PCDEx_PMAConfig(&hpcd, 0x81, PCD_SNG_BUF, 0x98);
+  HAL_PCDEx_PMAConfig(&hpcd, 0x01, PCD_SNG_BUF, 0xD8);
+  HAL_PCDEx_PMAConfig(&hpcd, 0x82, PCD_SNG_BUF, 0x118);
 
   return USBD_OK;
 }

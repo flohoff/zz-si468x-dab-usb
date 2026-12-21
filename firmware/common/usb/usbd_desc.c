@@ -29,6 +29,7 @@
 /* Defined per image */
 extern const char usb_product_str[];
 extern const char usb_interface_str[];
+extern const uint8_t usb_device_class[3]; /* class, subclass, protocol */
 
 #define USBD_LANGID_STRING            0x409
 #define USBD_MANUFACTURER_STRING      "zz.de"
@@ -116,6 +117,9 @@ static void Get_SerialNum(void);
   */
 uint8_t *USB_Desc_DeviceDescriptor(USBD_SpeedTypeDef speed, uint16_t *length)
 {
+  USBD_DeviceDesc[4] = usb_device_class[0];
+  USBD_DeviceDesc[5] = usb_device_class[1];
+  USBD_DeviceDesc[6] = usb_device_class[2];
   *length = sizeof(USBD_DeviceDesc);
   return (uint8_t*)USBD_DeviceDesc;
 }

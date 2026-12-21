@@ -18,8 +18,10 @@ enum {
   CMD_BOOT = 0x07,
   CMD_GET_PART_INFO = 0x08,
   CMD_GET_SYS_STATE = 0x09,
+  CMD_SET_PROPERTY = 0x13,
   STATUS_CTS = 0x80,
   STATUS_ERR = 0x40,
+  STATUS_STC = 0x01,
   IMAGE_DAB = 2, /* GET_SYS_STATE image field */
   HOST_LOAD_HDR = 4,
   HOST_LOAD_PAYLOAD = 2044,
@@ -260,3 +262,32 @@ si_status_t si468x_start(void) {
 }
 
 uint16_t si468x_part_number(void) { return part_number; }
+
+si_status_t si468x_command(const uint8_t *tx, uint32_t len, uint8_t *rx,
+                           uint32_t rx_len) {
+  si_status_t s = command(tx, len, CTS_TIMEOUT_MS);
+  if (s == SI_OK && rx_len)
+    reply(rx, rx_len);
+  return s;
+}
+
+si_status_t si468x_set_property(uint16_t prop, uint16_t value) {
+  uint8_t tx[6] = {CMD_SET_PROPERTY, 0, prop & 0xFF, prop >> 8,
+                   value & 0xFF,     value >> 8};
+  return command(tx, sizeof tx, CTS_TIMEOUT_MS);
+}
+
+si_status_t si468x_wait_stc(uint32_t timeout_ms) {
+  uint8_t st[4];
+  uint32_t t0 = HAL_GetTick();
+  for (;;) {
+    reply(st, sizeof st);
+    if (st[0] & STATUS_ERR)
+      return SI_ERR_CMD;
+    if ((st[0] & STATUS_CTS) && (st[0] & STATUS_STC))
+      return SI_OK;
+    if (HAL_GetTick() - t0 > timeout_ms)
+      return SI_ERR_CTS;
+    HAL_Delay(1);
+  }
+}

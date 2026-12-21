@@ -46,6 +46,11 @@ The vendor blobs are not in git.
 App loads patch + firmware from SPI flash at start (CRC32 checked before the chip is touched).
 Green solid = booted Si4684, red pulses = `si_status_t` code (`common/si468x.h`).
 
+## Serial
+App is a composite device: CDC ACM + DFU runtime (IAD, class EF/02/01).
+
+    /dev/ttyACM0   banner on open; `v` status, `t` 256 KB test pattern, `d` tune 5C + list services, other bytes echoed
+
 ## Runtime
 App exposes the DFU runtime interface (protocol 1, same VID:PID and serial).
 Any `dfu-util -D` or `-e` detaches: app sets RAM magic, resets, bootloader
@@ -60,7 +65,7 @@ stays in DFU until the download is done, then starts the app.
 ## Layout
 - `common/` clock, LEDs, boot magic; `common/usb/` USB core glue + descriptors (both images)
 - `bootloader/` DFU mode class (alt0, alt4), RAM-staged self-update
-- `app/` DFU runtime class, placeholder blink
+- `app/` composite class (`usb_class.c`), CDC (`cdc.c`), DFU runtime (`dfu_runtime.c`)
 
 ## Recovery
 BOOT0 button -> ST ROM DFU (0483:df11):

@@ -24,4 +24,13 @@ si_status_t si468x_start(void);
 /* Part number reported by the chip, valid after si468x_start */
 uint16_t si468x_part_number(void);
 
+/* Command, wait for CTS, then read rx_len reply bytes (rx[0] = STATUS0) */
+si_status_t si468x_command(const uint8_t *tx, uint32_t len, uint8_t *rx,
+                           uint32_t rx_len);
+
+si_status_t si468x_set_property(uint16_t prop, uint16_t value);
+
+/* Waits for STCINT (tune etc. complete) */
+si_status_t si468x_wait_stc(uint32_t timeout_ms);
+
 #endif

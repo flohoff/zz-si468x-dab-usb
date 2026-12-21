@@ -4,7 +4,10 @@
 #include "usbd_core.h"
 
 /* DFU 1.1 runtime interface: DFU_DETACH reboots into the bootloader */
-void dfu_runtime_register(USBD_HandleTypeDef *pdev);
+
+/* Class request addressed to the DFU interface */
+uint8_t dfu_runtime_request(USBD_HandleTypeDef *pdev,
+                            USBD_SetupReqTypedef *req);
 
 /* Call from the main loop, performs the reboot after the status stage */
 void dfu_runtime_poll(void);
