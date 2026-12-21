@@ -94,7 +94,7 @@ App:
 | red    | n pulses, pause   | boot failed, n = `si_status_t` (green off)    |
 | red    | solid             | not locked on the ensemble (tuning, retry)    |
 | red    | short pulse       | FIC error or lost data while locked           |
-| yellow | toggles           | one valid RTCM frame                          |
+| yellow | slow flash   | RTCM frames arrive (off after 5 s without)    |
 
 Boot failure codes: 1 flash, 2 image, 3 CRC, 4 CTS timeout, 5 command,
 6 part number, 7 chip state.

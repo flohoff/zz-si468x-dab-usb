@@ -32,6 +32,8 @@ enum {
   NMEA_MS = 5000,
   NMEA_MAX = 128,
   ERR_PULSE_MS = 120,
+  FRAME_BLINK_MS = 1000,
+  FRAME_TIMEOUT_MS = 5000,
 };
 
 static si_status_t si_st;
@@ -100,8 +102,6 @@ static void dab_scan(uint8_t index) {
 static rtcm_parser_t rtcm;
 
 static void rtcm_out(const uint8_t *f, uint32_t n) {
-  static int yellow;
-  led(LED_YELLOW, yellow ^= 1);
   uint32_t done = 0;
   while (done < n && cdc_dtr()) {
     done += cdc_write(f + done, n - done);
@@ -133,8 +133,8 @@ static si_status_t rtcm_setup(void) {
 
 /* Raw RTCM task: runs from boot, r toggles it (off = debug commands) */
 static struct {
-  int on, running, locked;
-  uint32_t last, nmea_at, retry_at, gaps, counter, status_at, err_until, fib_errors;
+  int on, running, locked, got_frame;
+  uint32_t last, frame_at, nmea_at, retry_at, gaps, counter, status_at, err_until, fib_errors;
   dab_status_t st;
 } rt = {.on = 1, .counter = COUNTER_MASK + 1};
 
@@ -168,6 +168,7 @@ static void nmea_send(void) {
 
 static void rtcm_restart(void) {
   rt.running = 0;
+  rt.got_frame = 0;
   rt.locked = 0;
   rt.retry_at = 0;
 }
@@ -177,6 +178,7 @@ static void rtcm_poll(void) {
     if (HAL_GetTick() < rt.retry_at)
       return;
     led(LED_RED, 1);
+    led(LED_YELLOW, 0);
     if (rtcm_setup() != SI_OK) {
       rt.retry_at = HAL_GetTick() + RETRY_MS;
       return;
@@ -213,8 +215,10 @@ static void rtcm_poll(void) {
       uint32_t before = rtcm.frames;
       rtcm_feed(&rtcm, d.payload + GROUP_HDR, d.len - GROUP_HDR - GROUP_CRC,
                 rtcm_out);
-      if (rtcm.frames != before)
-        rt.last = HAL_GetTick();
+      if (rtcm.frames != before) {
+        rt.last = rt.frame_at = HAL_GetTick();
+        rt.got_frame = 1;
+      }
     } while (d.remaining);
   } else {
     HAL_Delay(DATA_POLL_MS);
@@ -238,7 +242,7 @@ static void rtcm_stats(void) {
 
 /* Boot failed: red pulses n times for status n.
    Else green solid; red solid until locked on the ensemble, short pulse on
-   FIC errors / lost data; yellow toggles per RTCM frame. */
+   FIC errors / lost data; yellow flashes slowly while RTCM frames arrive, off after 5 s without. */
 static void show(si_status_t st) {
   if (st != SI_OK) {
     uint32_t slot = HAL_GetTick() / PULSE_MS % (2 * st + PAUSE_SLOTS);
@@ -247,10 +251,15 @@ static void show(si_status_t st) {
     return;
   }
   led(LED_GREEN, 1);
-  if (rt.on)
-    led(LED_RED, !rt.locked || HAL_GetTick() < rt.err_until);
-  else
+  uint32_t now = HAL_GetTick();
+  if (rt.on) {
+    led(LED_RED, !rt.locked || now < rt.err_until);
+    int flash = rt.got_frame && now - rt.frame_at < FRAME_TIMEOUT_MS;
+    led(LED_YELLOW, flash && now / FRAME_BLINK_MS & 1);
+  } else {
     led(LED_RED, 0);
+    led(LED_YELLOW, 0);
+  }
 }
 
 int main(void) {
