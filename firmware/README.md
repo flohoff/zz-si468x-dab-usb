@@ -1,0 +1,54 @@
+# Firmware
+
+STM32L412CB, bare-metal, STM32CubeL4 (HAL + USB device middleware).
+
+## Build
+    cmake -S . -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi.cmake
+    cmake --build build
+
+Outputs: `build/bootloader/bootloader.bin`, `build/app/app.bin`.
+
+## Flash map
+| Range | Size | Content |
+|---|---|---|
+| 0x08000000 | 24 KB | bootloader |
+| 0x08006000 | 104 KB | app |
+
+## DFU
+Bootloader enumerates 1209:0001, window 3 s after reset.
+Alt numbers follow ST ROM DFU (alt1-3 = option bytes/OTP/feature there), so
+the same command never hits a different range on the ROM device:
+
+| alt | Content |
+|---|---|
+| 0 | internal flash 0x08000000 (bootloader + app) |
+| 1-3 | not present |
+| 4 | SPI flash (stub, writes fail) |
+
+    dfu-util -l
+    dfu-util -a 0 -s 0x08006000 -D app.bin
+    dfu-util -a 0 -s 0x08000000 -D bootloader.bin   # staged in RAM, flashed at leave
+
+Host DFU traffic in the window keeps the bootloader in DFU, else app starts.
+Invalid app: stays in DFU (red LED).
+
+## Runtime
+App exposes the DFU runtime interface (protocol 1, same VID:PID and serial).
+Any `dfu-util -D` or `-e` detaches: app sets RAM magic, resets, bootloader
+stays in DFU until the download is done, then starts the app.
+
+    dfu-util -e
+
+## Host access
+    sudo cp udev/70-zz-si468x.rules /etc/udev/rules.d/
+    sudo udevadm control --reload; sudo udevadm trigger
+
+## Layout
+- `common/` clock, LEDs, boot magic; `common/usb/` USB core glue + descriptors (both images)
+- `bootloader/` DFU mode class (alt0, alt4), RAM-staged self-update
+- `app/` DFU runtime class, placeholder blink
+
+## Recovery
+BOOT0 button -> ST ROM DFU (0483:df11):
+
+    dfu-util -a 0 -s 0x08000000:leave -D bootloader.bin

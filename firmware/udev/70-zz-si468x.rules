@@ -1,0 +1,2 @@
+# DAB USB bootloader / app (DFU + later CDC), logged-in user access
+SUBSYSTEM=="usb", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="0001", TAG+="uaccess"
